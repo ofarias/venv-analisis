@@ -49,25 +49,32 @@ def mostrar_tab_flujos_compras() -> None:
                 "orden": n["orden"],
                 "puesto": nombre_puesto_por_id.get(int(n["id_puesto"]), ""),
                 "monto_desde_mxn": float(n["monto_desde_mxn"]),
+                "enviar_correo": bool(n.get("enviar_correo", True)),
             }
             for n in flujo_actual["niveles"]
         ]
     else:
-        niveles_iniciales = [{"orden": 1, "puesto": list(opciones_puesto.keys())[0], "monto_desde_mxn": 0.0}]
+        niveles_iniciales = [{
+            "orden": 1, "puesto": list(opciones_puesto.keys())[0], "monto_desde_mxn": 0.0,
+            "enviar_correo": True,
+        }]
 
     st.markdown(f"#### niveles del flujo — {tipo_sel_nombre}")
     st.caption(
         "Deja la tabla completamente vacía (borra todas las filas) para un flujo "
-        "\"autorizado por default\" — sin ningún nivel de autorización."
+        "\"autorizado por default\" — sin ningún nivel de autorización. \"enviar correo\" "
+        "decide si, al llegarle el turno a ese nivel, se avisa por correo al puesto que "
+        "autoriza — desmárcalo si ese puesto ya se va a dar cuenta de otra forma."
     )
     df_niveles = st.data_editor(
-        pd.DataFrame(niveles_iniciales, columns=["orden", "puesto", "monto_desde_mxn"]),
+        pd.DataFrame(niveles_iniciales, columns=["orden", "puesto", "monto_desde_mxn", "enviar_correo"]),
         num_rows="dynamic",
         use_container_width=True,
         column_config={
             "orden": st.column_config.NumberColumn("orden", min_value=1, step=1, required=True),
             "puesto": st.column_config.SelectboxColumn("puesto", options=list(opciones_puesto.keys()), required=True),
             "monto_desde_mxn": st.column_config.NumberColumn("monto desde (MXN)", min_value=0.0, step=100.0, required=True),
+            "enviar_correo": st.column_config.CheckboxColumn("enviar correo al puesto que autoriza", default=True),
         },
         key=f"flujo_niveles_editor_{id_tipo_compra}",
     )
@@ -111,6 +118,7 @@ def mostrar_tab_flujos_compras() -> None:
                 "id_puesto": opciones_puesto.get(str(fila["puesto"])),
                 "monto_desde_mxn": float(fila["monto_desde_mxn"]),
                 "monto_hasta_mxn": monto_hasta,
+                "enviar_correo": bool(fila.get("enviar_correo", True)),
             })
 
         id_puesto_notificar = opciones_puesto.get(puesto_notificar_nombre) if enviar_correo else None

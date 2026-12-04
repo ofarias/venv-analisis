@@ -145,7 +145,7 @@ def iniciar_flujo_solicitud_ctrl(id_solicitud_compra: int, id_tipo_compra: int, 
         }
 
     ok = crear_niveles_solicitud_model(id_solicitud_compra, resuelto["flujo"]["id_flujo"], niveles)
-    if ok:
+    if ok and niveles[0].get("enviar_correo", True):
         _notificar_nivel_ctrl(niveles[0]["id_puesto"], id_solicitud_compra, token=token)
 
     return {
@@ -243,7 +243,8 @@ def autorizar_nivel_ctrl(
 
     if siguiente:
         activar_siguiente_nivel_model(id_solicitud_compra, siguiente_orden)
-        _notificar_nivel_ctrl(siguiente["id_puesto"], id_solicitud_compra, token=token)
+        if siguiente.get("enviar_correo", True):
+            _notificar_nivel_ctrl(siguiente["id_puesto"], id_solicitud_compra, token=token)
         return True, f"nivel {nivel['orden']} autorizado — pasa a nivel {siguiente_orden} ({siguiente['puesto_nombre']})"
 
     ok_final, msg_final = _finalizar_solicitud_ctrl(id_solicitud_compra, usuario_nombre, token=token)

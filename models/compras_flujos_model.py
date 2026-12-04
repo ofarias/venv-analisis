@@ -41,7 +41,7 @@ def obtener_flujo_activo_por_tipo_model(id_tipo_compra: int) -> dict | None:
         if not flujo:
             return None
         cur.execute(
-            "select id_nivel, orden, id_puesto, monto_desde_mxn, monto_hasta_mxn "
+            "select id_nivel, orden, id_puesto, monto_desde_mxn, monto_hasta_mxn, enviar_correo "
             "from compras_flujos_niveles where id_flujo = %s order by orden",
             (int(flujo["id_flujo"]),),
         )
@@ -59,7 +59,7 @@ def obtener_niveles_de_flujo_model(id_flujo: int) -> list[dict]:
     try:
         cur = conn.cursor(dictionary=True)
         cur.execute(
-            "select id_nivel, orden, id_puesto, monto_desde_mxn, monto_hasta_mxn "
+            "select id_nivel, orden, id_puesto, monto_desde_mxn, monto_hasta_mxn, enviar_correo "
             "from compras_flujos_niveles where id_flujo = %s order by orden",
             (int(id_flujo),),
         )
@@ -113,12 +113,13 @@ def guardar_flujo_model(
         cur.execute("delete from compras_flujos_niveles where id_flujo = %s", (int(id_flujo),))
         if niveles:
             cur.executemany(
-                "insert into compras_flujos_niveles (id_flujo, orden, id_puesto, monto_desde_mxn, monto_hasta_mxn) "
-                "values (%s, %s, %s, %s, %s)",
+                "insert into compras_flujos_niveles (id_flujo, orden, id_puesto, monto_desde_mxn, monto_hasta_mxn, enviar_correo) "
+                "values (%s, %s, %s, %s, %s, %s)",
                 [
                     (
                         int(id_flujo), int(n["orden"]), int(n["id_puesto"]),
                         float(n["monto_desde_mxn"]), (float(n["monto_hasta_mxn"]) if n.get("monto_hasta_mxn") is not None else None),
+                        int(bool(n.get("enviar_correo", True))),
                     )
                     for n in niveles
                 ],
@@ -146,8 +147,10 @@ def cambiar_estatus_flujo_model(id_flujo: int, activo: int) -> bool:
 # ── instancia por solicitud ─────────────────────────────────────────────
 
 def crear_niveles_solicitud_model(id_solicitud_compra: int, id_flujo: int, niveles: list[dict]) -> bool:
-    """niveles: [{"orden","id_puesto"}], ya en orden — el primero queda
-    'pendiente', el resto 'en_espera'."""
+    """niveles: [{"orden","id_puesto","enviar_correo"}], ya en orden — el
+    primero queda 'pendiente', el resto 'en_espera'. enviar_correo se copia
+    tal cual estaba definido en el flujo al momento de enviarse (no cambia
+    si después se edita el flujo, igual que orden/id_puesto)."""
     conn = obtener_conexion()
     try:
         cur = conn.cursor()
@@ -155,12 +158,13 @@ def crear_niveles_solicitud_model(id_solicitud_compra: int, id_flujo: int, nivel
             (
                 int(id_solicitud_compra), int(id_flujo), int(n["orden"]), int(n["id_puesto"]),
                 "pendiente" if idx == 0 else "en_espera",
+                int(bool(n.get("enviar_correo", True))),
             )
             for idx, n in enumerate(niveles)
         ]
         cur.executemany(
-            "insert into compras_solicitudes_niveles (id_solicitud_compra, id_flujo, orden, id_puesto, estatus) "
-            "values (%s, %s, %s, %s, %s)",
+            "insert into compras_solicitudes_niveles (id_solicitud_compra, id_flujo, orden, id_puesto, estatus, enviar_correo) "
+            "values (%s, %s, %s, %s, %s, %s)",
             filas,
         )
         cur.execute(
