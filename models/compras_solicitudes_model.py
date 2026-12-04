@@ -239,6 +239,7 @@ def get_solicitudes_pendientes_usuario_model(solicitante: str, ver_todas: bool =
                 s.id_solicitud_compra,
                 s.fecha_solicitud,
                 t.nombre AS tipo_compra,
+                sub.nombre AS subtipo,
                 s.solicitante,
                 s.estatus,
                 s.observaciones_generales,
@@ -249,6 +250,8 @@ def get_solicitudes_pendientes_usuario_model(solicitante: str, ver_todas: bool =
             FROM compras_solicitudes s
             INNER JOIN compras_tipos t
                 ON t.id_tipo_compra = s.id_tipo_compra
+            LEFT JOIN compras_subtipos sub
+                ON sub.id_subtipo = s.id_subtipo
             LEFT JOIN compras_solicitudes_producto p
                 ON p.id_solicitud_compra = s.id_solicitud_compra
             WHERE s.activo = 1
@@ -258,6 +261,7 @@ def get_solicitudes_pendientes_usuario_model(solicitante: str, ver_todas: bool =
                 s.id_solicitud_compra,
                 s.fecha_solicitud,
                 t.nombre,
+                sub.nombre,
                 s.solicitante,
                 s.estatus,
                 s.observaciones_generales,
@@ -276,6 +280,7 @@ def get_solicitudes_pendientes_usuario_model(solicitante: str, ver_todas: bool =
                 "id_solicitud_compra",
                 "fecha_solicitud",
                 "tipo_compra",
+                "subtipo",
                 "solicitante",
                 "estatus",
                 "observaciones_generales",
@@ -405,6 +410,7 @@ def get_cabecera_solicitud_compra_model(id_solicitud_compra: int) -> dict:
             SELECT
                 s.id_solicitud_compra,
                 s.id_tipo_compra,
+                s.id_subtipo,
                 s.fecha_solicitud,
                 s.solicitante,
                 s.estatus,
@@ -413,10 +419,13 @@ def get_cabecera_solicitud_compra_model(id_solicitud_compra: int) -> dict:
                 s.motivo_autorizacion,
                 s.observaciones_generales,
                 t.nombre AS tipo_compra,
-                t.tipo_formulario AS tipo_formulario
+                t.tipo_formulario AS tipo_formulario,
+                sub.nombre AS subtipo
             FROM compras_solicitudes s
             INNER JOIN compras_tipos t
                 ON t.id_tipo_compra = s.id_tipo_compra
+            LEFT JOIN compras_subtipos sub
+                ON sub.id_subtipo = s.id_subtipo
             WHERE s.id_solicitud_compra = %s
             LIMIT 1
         """

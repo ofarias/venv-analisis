@@ -729,6 +729,7 @@ def mostrar_tab_solicitudes_pendientes():
         "id_solicitud_compra",
         "fecha_solicitud",
         "tipo_compra",
+        "subtipo",
         "solicitante",
         "estatus",
         "total_renglones",
@@ -748,14 +749,19 @@ def mostrar_tab_solicitudes_pendientes():
     st.divider()
     st.markdown("### detalle de solicitud")
 
+    def _etiqueta_tipo_compra(row) -> str:
+        tipo = str(row["tipo_compra"] or "").strip()
+        subtipo = str(row.get("subtipo") or "").strip()
+        return f"{tipo} ({subtipo})" if subtipo else tipo
+
     if es_superadmin:
         opciones = {
-            f'{int(row["id_solicitud_compra"])} - {str(row["solicitante"] or "").strip()} - {str(row["tipo_compra"] or "").strip()} - {str(row["estatus"] or "").strip()}': int(row["id_solicitud_compra"])
+            f'{int(row["id_solicitud_compra"])} - {str(row["solicitante"] or "").strip()} - {_etiqueta_tipo_compra(row)} - {str(row["estatus"] or "").strip()}': int(row["id_solicitud_compra"])
             for _, row in df.iterrows()
         }
     else:
         opciones = {
-            f'{int(row["id_solicitud_compra"])} - {str(row["tipo_compra"] or "").strip()} - {str(row["estatus"] or "").strip()}': int(row["id_solicitud_compra"])
+            f'{int(row["id_solicitud_compra"])} - {_etiqueta_tipo_compra(row)} - {str(row["estatus"] or "").strip()}': int(row["id_solicitud_compra"])
             for _, row in df.iterrows()
         }
 
@@ -822,6 +828,8 @@ def mostrar_tab_solicitudes_pendientes():
     with g1:
         st.text_input("id solicitud", value=str(cab.get("id_solicitud_compra") or ""), disabled=True)
         st.text_input("tipo de compra", value=str(cab.get("tipo_compra") or ""), disabled=True)
+        if cab.get("subtipo"):
+            st.text_input("subtipo", value=str(cab.get("subtipo") or ""), disabled=True)
 
     with g2:
         st.text_input("fecha solicitud", value=str(cab.get("fecha_solicitud") or ""), disabled=True)
