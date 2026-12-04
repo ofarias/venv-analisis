@@ -23,8 +23,17 @@ def _trunc4_float(v: float) -> float:
     except Exception:
         return 0.0
 
+def _trunc2_float(v: float) -> float:
+    try:
+        return int(float(v) * 1e2) / 1e2
+    except Exception:
+        return 0.0
+
 def _montomov(v: float) -> float:
-    return _trunc4_float(v)
+    # último punto por el que pasa CUALQUIER monto antes de insertarse en
+    # COI (ventas, costo de venta, solicitudes de gasto, pólizas
+    # prorrateadas) — moneda, siempre 2 decimales.
+    return _trunc2_float(v)
     
 def _group_detalle_solicitud_rows(detalle: list[dict]) -> dict[int, list[dict]]:
     out: dict[int, list[dict]] = {}
@@ -741,7 +750,7 @@ def _mk_partidas_solicitud_gasto_desglosada(
             porcentaje = float(r.get("porcentaje") or 0)
             depto = int(r.get("depto") or 0)
 
-            monto_prorr = _trunc6_float(monto_gasto * (porcentaje / 100.0))
+            monto_prorr = round(monto_gasto * (porcentaje / 100.0), 2)
             suma_prorr += monto_prorr
 
             if monto_prorr != 0:
@@ -757,7 +766,7 @@ def _mk_partidas_solicitud_gasto_desglosada(
                 })
 
         # ajuste por diferencia de redondeo
-        diferencia = _trunc6_float(monto_gasto - suma_prorr)
+        diferencia = round(monto_gasto - suma_prorr, 2)
         if diferencia != 0 and rows:
             r0 = rows[0]
             cuenta_gasto = _normalize_numcta_masked_to_21(str(r0.get("cuenta") or "").strip())
@@ -1398,8 +1407,14 @@ def _mk_partidas_desde_row(
         partidas: list[Dict[str, Any]] = []
 
         # debe: gasto prorrateado
+        suma_prorr = 0.0
+        primera_cta = primer_depto = None
         for _, rdet in det.iterrows():
-            monto = trunc6(float(rdet["_pct"]) * float(subtotal))
+            monto = round(float(rdet["_pct"]) * float(subtotal), 2)
+            if primera_cta is None:
+                primera_cta = _normalize_numcta_masked_to_21(rdet["_cta"])
+                primer_depto = int(rdet["_depto"]) if pd.notna(rdet["_depto"]) else None
+            suma_prorr += monto
             if monto <= 0:
                 continue
             numdepto_val = int(rdet["_depto"]) if pd.notna(rdet["_depto"]) else None
@@ -1410,6 +1425,21 @@ def _mk_partidas_desde_row(
                 "MONTOMOV": monto,
                 "CONCEP_PO": concepto,
                 "NUMDEPTO": numdepto_val,
+                "TIPCAMBIO": tcambio,
+                "CCOSTOS": 0,
+                "CGRUPOS": 0,
+            })
+
+        # ajuste por diferencia de redondeo (el reparto por % puede dejar
+        # un residuo de centavos frente al subtotal real)
+        diferencia = round(subtotal - suma_prorr, 2)
+        if diferencia != 0 and primera_cta:
+            partidas.append({
+                "NUM_CTA": primera_cta,
+                "DEBE_HABER": "D",
+                "MONTOMOV": diferencia,
+                "CONCEP_PO": concepto,
+                "NUMDEPTO": primer_depto,
                 "TIPCAMBIO": tcambio,
                 "CCOSTOS": 0,
                 "CGRUPOS": 0,
@@ -1505,8 +1535,14 @@ def _mk_partidas_desde_row(
 
     partidas: list[Dict[str, Any]] = []
 
+    suma_prorr = 0.0
+    primera_cta = primer_depto = None
     for _, rdet in det.iterrows():
-        monto = trunc6(float(rdet["_pct"]) * float(subtotal))
+        monto = round(float(rdet["_pct"]) * float(subtotal), 2)
+        if primera_cta is None:
+            primera_cta = _normalize_numcta_masked_to_21(rdet["_cta"])
+            primer_depto = int(rdet["_depto"]) if pd.notna(rdet["_depto"]) else None
+        suma_prorr += monto
         if monto <= 0:
             continue
         numdepto_val = int(rdet["_depto"]) if pd.notna(rdet["_depto"]) else None
@@ -1517,6 +1553,21 @@ def _mk_partidas_desde_row(
             "MONTOMOV": monto,
             "CONCEP_PO": concepto,
             "NUMDEPTO": numdepto_val,
+            "TIPCAMBIO": tcambio,
+            "CCOSTOS": 0,
+            "CGRUPOS": 0,
+        })
+
+    # ajuste por diferencia de redondeo (el reparto por % puede dejar un
+    # residuo de centavos frente al subtotal real)
+    diferencia = round(subtotal - suma_prorr, 2)
+    if diferencia != 0 and primera_cta:
+        partidas.append({
+            "NUM_CTA": primera_cta,
+            "DEBE_HABER": "D",
+            "MONTOMOV": diferencia,
+            "CONCEP_PO": concepto,
+            "NUMDEPTO": primer_depto,
             "TIPCAMBIO": tcambio,
             "CCOSTOS": 0,
             "CGRUPOS": 0,
