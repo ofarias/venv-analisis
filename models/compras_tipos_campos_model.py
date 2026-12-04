@@ -5,7 +5,31 @@ import re
 
 from database.conexion import obtener_conexion
 
-TIPOS_DATO_VALIDOS = {"texto", "texto_largo", "numero", "fecha", "seleccion"}
+TIPOS_DATO_VALIDOS = {"texto", "texto_largo", "numero", "fecha", "seleccion", "catalogo_sae", "calculado"}
+
+# para "catalogo_sae", la columna `opciones` (reutilizada, igual que en
+# "seleccion") guarda cuál catálogo de SAE alimenta el campo.
+CATALOGOS_SAE_VALIDOS = {"proveedores": "Proveedores", "productos": "Productos"}
+
+# para "calculado", `opciones` guarda "clave_a|operacion|clave_b" — los dos
+# campos (de la MISMA sección: cabecera↔cabecera, detalle↔detalle) y la
+# operación entre ellos. Con fechas solo aplica "-" (resultado en días).
+OPERACIONES_CALCULADO_VALIDAS = {"+": "sumar", "-": "restar", "*": "multiplicar", "/": "dividir"}
+_SEP_FORMULA_CALCULADO = "|"
+
+
+def serializar_formula_calculado(clave_a: str, operacion: str, clave_b: str) -> str:
+    return _SEP_FORMULA_CALCULADO.join([clave_a, operacion, clave_b])
+
+
+def parsear_formula_calculado(opciones: str | None) -> tuple[str, str, str] | None:
+    partes = str(opciones or "").split(_SEP_FORMULA_CALCULADO)
+    if len(partes) != 3 or not all(partes):
+        return None
+    clave_a, operacion, clave_b = partes
+    if operacion not in OPERACIONES_CALCULADO_VALIDAS:
+        return None
+    return clave_a, operacion, clave_b
 
 
 def generar_clave_campo(nombre_campo: str) -> str:

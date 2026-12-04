@@ -839,3 +839,53 @@ def buscar_producto_sae(secrets, q: str = "", limit: int = 500) -> list[dict]:
             con.close()
         except Exception:
             pass
+
+
+def buscar_proveedores_sae(secrets, q: str = "", limit: int = 500) -> list[dict]:
+    """Proveedores activos de SAE (PROV01), sin filtrar por giro — para el
+    campo tipo "Catálogo SAE" de Formularios Dinámicos. Filtro opcional por
+    clave o nombre."""
+    q = (q or "").strip()
+    limit = int(limit or 500)
+    if limit <= 0:
+        limit = 50
+
+    con = _conn_sae_from_secrets(secrets)
+    try:
+        cur = con.cursor()
+
+        sql = """
+            select p.CLAVE, p.NOMBRE
+            from PROV01 p
+            where p.STATUS <> 'B'
+        """
+        params = []
+
+        if q:
+            sql += """
+              and (
+                    upper(p.CLAVE) containing upper(?)
+                 or upper(p.NOMBRE) containing upper(?)
+              )
+            """
+            params = [q, q]
+
+        sql += " order by p.NOMBRE"
+
+        cur.execute(sql, tuple(params))
+        cols = [d[0].strip() for d in cur.description]
+        rows = cur.fetchall()
+
+        out = []
+        for row in rows:
+            d = dict(zip(cols, row))
+            out.append({
+                "clave": (d.get("CLAVE") or "").strip(),
+                "nombre": (d.get("NOMBRE") or "").strip(),
+            })
+        return out
+    finally:
+        try:
+            con.close()
+        except Exception:
+            pass
